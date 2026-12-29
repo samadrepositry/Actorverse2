@@ -131,9 +131,9 @@ input[type="range"]{width:100%; accent-color:var(--gold); height:32px}
   overflow:hidden; aspect-ratio:9/16; max-height:78vh; margin:0 auto; width:min(100%,420px);
   /* Compact script band: about 3 lines, never more than 28% of the frame,
      so the face below stays fully visible. JS updates the font-size var. */
-  --prompter-font-size:16px;
+  --prompter-font-size:15px;
   --prompter-band:min(28%, calc(var(--prompter-font-size) * 4.05 + 1rem))}
-.camera-wrap.horizontal{aspect-ratio:16/9; width:100%; height:auto; max-height:none; min-height:0;
+.camera-wrap.horizontal{aspect-ratio:auto; width:100%; height:min(54vh,440px); max-height:none; min-height:300px;
   /* Short 16/9 frame on a portrait phone: keep the script band at least
      64px (2 full lines) even though 28% of the frame would be less. */
   --prompter-band:max(64px, min(38%, calc(var(--prompter-font-size) * 4.05 + 1rem)))}
@@ -164,7 +164,7 @@ input[type="range"]{width:100%; accent-color:var(--gold); height:32px}
 .prompter{position:absolute; left:0; right:0; top:0; height:var(--prompter-band);
   overflow:hidden; z-index:3; pointer-events:none;
   background:rgba(0,0,0,.68); border-bottom:1px solid rgba(245,197,24,.35);
-  padding:.5rem .85rem}
+  padding:.5rem .85rem; -webkit-mask-image:linear-gradient(#000 78%,transparent); mask-image:linear-gradient(#000 78%,transparent)}
 #prompter-text{color:#fff; font-weight:700; line-height:1.35; text-align:center;
   text-shadow:0 1px 6px rgba(0,0,0,.9); white-space:pre-wrap; will-change:transform}
 .camera-placeholder{position:absolute; inset:0; z-index:2; display:flex; flex-direction:column;

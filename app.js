@@ -379,6 +379,12 @@ function cameraConstraintAttempts() {
     { video: { facingMode: "user" }, audio: false },
   ];
 }
+function isStreamLive() {
+  if (!studio.stream) return false;
+  const track = studio.stream.getVideoTracks()[0];
+  const preview = $("#camera-preview");
+  return !!(track && track.readyState === "live" && preview.videoWidth > 0);
+}
 function setCameraUiLive(live) {
   $("#camera-placeholder").classList.toggle("hidden", live);
   $("#camera-open").textContent = live ? "Camera on" : "Open camera";
@@ -447,6 +453,15 @@ async function openCamera() {
     return;
   }
   studio.stream = stream;
+  const vTrack = stream.getVideoTracks()[0];
+  if (vTrack) vTrack.onended = () => {
+    if (studio.stream === stream) {
+      studio.stream = null;
+      $("#camera-preview").srcObject = null;
+      setCameraUiLive(false);
+      showCameraError("Camera stopped. Tap Open camera again and wait until you see your face.");
+    }
+  };
   const preview = $("#camera-preview");
   preview.srcObject = stream;
   await preview.play().catch(() => {});
@@ -543,7 +558,7 @@ function pickMimeType() {
 
 function beginRecording() {
   hideCameraError();
-  if (!studio.stream) { showCameraError("Open the camera first, then tap Record."); return; }
+  if (!isStreamLive()) { setCameraUiLive(false); showCameraError("Camera is not live yet. Tap Open camera, wait until you see your face, then tap Record."); return; }
   if (typeof MediaRecorder === "undefined") {
     showCameraError("This browser cannot record video. Try Chrome on Android or a recent Safari on iPhone.");
     return;
@@ -590,7 +605,7 @@ function stopRecording() {
   studio.recording = false;
   clearInterval(studio.recInterval);
   $("#rec-indicator").classList.add("hidden");
-  $("#record-start").disabled = false;
+  $("#record-start").disabled = !isStreamLive();
   $("#record-stop").disabled = true;
   stopScrolling();
 }
@@ -619,7 +634,7 @@ function finishTake() {
 }
 function startRecording() {
   hideCameraError();
-  if (!studio.stream) { showCameraError("Open the camera first, then tap Record."); return; }
+  if (!isStreamLive()) { setCameraUiLive(false); showCameraError("Camera is not live yet. Tap Open camera, wait until you see your face, then tap Record."); return; }
   if (studio.recording || studio.countingDown) return;
   studio.countingDown = true;
   studio.scrollY = 0;
@@ -648,7 +663,7 @@ function cancelCountdown() {
   studio.countdownTimers = [];
   studio.countingDown = false;
   $("#countdown").classList.add("hidden");
-  $("#record-start").disabled = false;
+  $("#record-start").disabled = !isStreamLive();
   $("#record-stop").disabled = true;
 }
 $("#record-start").addEventListener("click", startRecording);
