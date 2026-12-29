@@ -72,6 +72,9 @@ main{max-width:1080px; margin:0 auto; padding:1rem 1.1rem 2.5rem}
 .chip{background:var(--card); color:var(--muted); border:1px solid var(--border); border-radius:999px;
   padding:.55rem 1.1rem; font:inherit; font-weight:700; cursor:pointer}
 .chip.active{background:var(--gold); color:#161616; border-color:var(--gold)}
+.chip:disabled{opacity:.55; cursor:wait}
+#orient-vertical.active,#orient-horizontal.active{font-weight:800; box-shadow:0 0 0 2px rgba(245,197,24,.45)}
+#orient-vertical.active::before,#orient-horizontal.active::before{content:"✓ "}
 
 .exercise-grid{display:grid; grid-template-columns:1fr; gap:1rem}
 @media(min-width:640px){ .exercise-grid{grid-template-columns:1fr 1fr} }
@@ -130,9 +133,23 @@ input[type="range"]{width:100%; accent-color:var(--gold); height:32px}
      so the face below stays fully visible. JS updates the font-size var. */
   --prompter-font-size:16px;
   --prompter-band:min(28%, calc(var(--prompter-font-size) * 4.05 + 1rem))}
-.camera-wrap.horizontal{aspect-ratio:16/9; width:100%; max-height:none}
+.camera-wrap.horizontal{aspect-ratio:16/9; width:100%; height:auto; max-height:none; min-height:0;
+  /* Short 16/9 frame on a portrait phone: keep the script band at least
+     64px (2 full lines) even though 28% of the frame would be less. */
+  --prompter-band:max(64px, min(38%, calc(var(--prompter-font-size) * 4.05 + 1rem)))}
 @media(min-width:820px){ .camera-wrap.vertical{width:min(100%,460px)} .camera-wrap.horizontal{width:100%} }
-#camera-preview{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:center; background:#000; transform:scaleX(-1)}
+#camera-preview{display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:center; background:#000; transform:scaleX(-1)}
+/* Horizontal: many phone front cameras still return a PORTRAIT stream
+   even when 1920x1080 is requested (ideal is only a preference). With
+   object-fit:contain that portrait image shrinks to a tiny pillar in
+   the middle of the 16/9 frame with black bars — the face becomes
+   minuscule/invisible. Cover fills the whole 16/9 frame instead,
+   anchored slightly above centre so the face stays large and visible.
+   Vertical keeps contain so the full face shows uncropped, as before. */
+.camera-wrap.horizontal #camera-preview{object-fit:cover; object-position:center 30%}
+.camera-wrap.vertical #camera-preview{object-fit:contain; object-position:center}
+.camera-wrap.horizontal .countdown{font-size:4.5rem}
+.camera-wrap.horizontal .camera-placeholder{padding:1rem}
 #camera-preview.no-mirror{transform:none}
 .grid-overlay{position:absolute; inset:0; z-index:2; pointer-events:none;
   background:

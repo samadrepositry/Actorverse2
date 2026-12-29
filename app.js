@@ -320,6 +320,7 @@ const studio = {
   scrolling: false, scrollRaf: null, scrollY: 0, lastScrollTick: 0,
   orientation: "vertical", mirror: true, grid: false,
   countingDown: false, countdownTimers: [],
+  openingCamera: false, cameraRequest: 0,
 };
 const scriptInput = $("#script-input");
 const prompterText = $("#prompter-text");
@@ -356,17 +357,35 @@ function showCameraError(message) {
 }
 function hideCameraError() { $("#camera-error").classList.add("hidden"); }
 
-function cameraConstraints() {
+function cameraConstraintAttempts() {
   const vertical = studio.orientation === "vertical";
-  return {
-    video: {
-      facingMode: "user",
-      width: { ideal: vertical ? 1080 : 1920 },
-      height: { ideal: vertical ? 1920 : 1080 },
-      frameRate: { ideal: 30 },
-    },
-    audio: true,
-  };
+  /* "ideal" is only a preference: many phone front cameras held in
+     portrait still hand back a portrait stream in Horizontal mode.
+     That is fine — CSS object-fit:cover fills the 16/9 preview frame
+     either way. These fallbacks exist so a phone that rejects the
+     first request (busy camera right after stopping the old stream,
+     unsupported size, mic problem) still shows the face instead of
+     leaving a black frame with a dead stream attached. */
+  return [
+    { video: { facingMode: "user",
+        width: { ideal: vertical ? 1080 : 1920 },
+        height: { ideal: vertical ? 1920 : 1080 },
+        frameRate: { ideal: 30 } }, audio: true },
+    { video: { facingMode: "user",
+        width: { ideal: vertical ? 720 : 1280 },
+        height: { ideal: vertical ? 1280 : 720 } }, audio: true },
+    { video: { facingMode: "user" }, audio: true },
+    { video: true, audio: true },
+    { video: { facingMode: "user" }, audio: false },
+  ];
+}
+function setCameraUiLive(live) {
+  $("#camera-placeholder").classList.toggle("hidden", live);
+  $("#camera-open").textContent = live ? "Camera on" : "Open camera";
+  $("#camera-open").disabled = live;
+  $("#record-start").disabled = !live;
+  $("#prompter-toggle").disabled = !live;
+  $("#prompter-top").disabled = !live;
 }
 async function openCamera() {
   hideCameraError();
@@ -374,38 +393,85 @@ async function openCamera() {
     showCameraError("This browser does not support camera access. Try Chrome on Android or Safari on iPhone, and open the page over HTTPS or as a local file in a modern browser.");
     return;
   }
-  try {
-    if (studio.stream) studio.stream.getTracks().forEach((t) => t.stop());
-    studio.stream = await navigator.mediaDevices.getUserMedia(cameraConstraints());
+  const requestId = ++studio.cameraRequest;
+  studio.openingCamera = true;
+  $("#orient-vertical").disabled = true;
+  $("#orient-horizontal").disabled = true;
+  const hadStream = !!studio.stream;
+  if (studio.stream) {
+    studio.stream.getTracks().forEach((t) => t.stop());
+    studio.stream = null;
+  }
+  /* Give Android a moment to actually release the camera before
+     asking again — asking instantly after stop() is a common cause
+     of a failed restart (black screen) when switching orientation. */
+  if (hadStream) await new Promise((r) => setTimeout(r, 200));
+
+  let stream = null, lastError = null, micMissing = false;
+  for (const constraints of cameraConstraintAttempts()) {
+    if (requestId !== studio.cameraRequest) return;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+      micMissing = constraints.audio === false;
+      break;
+    } catch (err) {
+      lastError = err;
+      /* Permission denied will fail every attempt the same way. */
+      if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+  studio.openingCamera = false;
+  $("#orient-vertical").disabled = false;
+  $("#orient-horizontal").disabled = false;
+  if (requestId !== studio.cameraRequest) {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    return;
+  }
+  if (!stream) {
+    /* Never leave a stopped stream on the preview: that is a black
+       frame with Record still enabled. Reset to a clean off state. */
     const preview = $("#camera-preview");
-    preview.srcObject = studio.stream;
-    await preview.play().catch(() => {});
-    $("#camera-placeholder").classList.add("hidden");
-    $("#camera-open").textContent = "Camera on";
-    $("#camera-open").disabled = true;
-    $("#record-start").disabled = false;
-    $("#prompter-toggle").disabled = false;
-    $("#prompter-top").disabled = false;
-  } catch (err) {
-    const name = err && err.name ? err.name : "";
+    preview.pause();
+    preview.srcObject = null;
+    studio.stream = null;
+    setCameraUiLive(false);
+    const name = lastError && lastError.name ? lastError.name : "";
     if (name === "NotAllowedError" || name === "SecurityError") {
       showCameraError("Camera permission was denied. Please allow camera and microphone access in your browser settings, then tap Open camera again. Nothing is recorded or uploaded without your permission.");
     } else if (name === "NotFoundError" || name === "OverconstrainedError") {
       showCameraError("No front camera was found on this device. Try another phone or computer with a camera.");
     } else {
-      showCameraError("The camera could not be opened (" + (name || "unknown error") + "). Close other apps using the camera and try again.");
+      showCameraError("The camera could not be opened (" + (name || "unknown error") + "). Close other apps using the camera and tap Open camera again.");
     }
+    return;
+  }
+  studio.stream = stream;
+  const preview = $("#camera-preview");
+  preview.srcObject = stream;
+  await preview.play().catch(() => {});
+  setCameraUiLive(true);
+  if (micMissing) {
+    $("#camera-open").textContent = "Reopen camera";
+    $("#camera-open").disabled = false;
+    showCameraError("Camera is on, but the microphone could not be opened, so this take will have no sound. Allow microphone permission and tap Reopen camera for sound.");
   }
 }
 $("#camera-open").addEventListener("click", openCamera);
 
 function setOrientation(orientation) {
-  if (studio.recording || studio.countingDown) return;
+  if (studio.recording || studio.countingDown || studio.openingCamera) return;
+  if (orientation === studio.orientation && studio.stream) return;
   studio.orientation = orientation;
   $("#camera-wrap").classList.toggle("vertical", orientation === "vertical");
   $("#camera-wrap").classList.toggle("horizontal", orientation === "horizontal");
   $("#orient-vertical").classList.toggle("active", orientation === "vertical");
   $("#orient-horizontal").classList.toggle("active", orientation === "horizontal");
+  $("#orient-vertical").setAttribute("aria-pressed", String(orientation === "vertical"));
+  $("#orient-horizontal").setAttribute("aria-pressed", String(orientation === "horizontal"));
+  /* Frame height changed, so the script band height changed too:
+     re-clamp the scroll position inside the new band. */
+  requestAnimationFrame(syncPrompter);
   if (studio.stream) openCamera();
 }
 $("#orient-vertical").addEventListener("click", () => setOrientation("vertical"));
@@ -414,11 +480,13 @@ $("#mirror-toggle").addEventListener("click", () => {
   studio.mirror = !studio.mirror;
   $("#camera-preview").classList.toggle("no-mirror", !studio.mirror);
   $("#mirror-toggle").classList.toggle("active", studio.mirror);
+  $("#mirror-toggle").setAttribute("aria-pressed", String(studio.mirror));
 });
 $("#grid-toggle").addEventListener("click", () => {
   studio.grid = !studio.grid;
   $("#grid-overlay").classList.toggle("hidden", !studio.grid);
   $("#grid-toggle").classList.toggle("active", studio.grid);
+  $("#grid-toggle").setAttribute("aria-pressed", String(studio.grid));
 });
 
 /* Prompter scrolling: speed 1..10 maps to pixels per second. */
