@@ -357,6 +357,22 @@ function showCameraError(message) {
   el.classList.remove("hidden");
 }
 function hideCameraError() { $("#camera-error").classList.add("hidden"); }
+function updateCameraQuality() {
+  const el = $("#camera-quality");
+  if (!el) return;
+  const preview = $("#camera-preview");
+  const track = studio.stream && studio.stream.getVideoTracks()[0];
+  const settings = track && track.getSettings ? track.getSettings() : {};
+  const w = preview.videoWidth || settings.width || 0;
+  const h = preview.videoHeight || settings.height || 0;
+  if (w && h) {
+    const fps = settings.frameRate ? " · " + Math.round(settings.frameRate) + " fps" : "";
+    el.textContent = "Camera: " + w + "x" + h + fps + " · Recording: " +
+      (studio.orientation === "vertical" ? "1080x1920" : "1920x1080");
+  } else {
+    el.textContent = "";
+  }
+}
 
 function cameraConstraintAttempts() {
   const vertical = studio.orientation === "vertical";
@@ -371,7 +387,8 @@ function cameraConstraintAttempts() {
     { video: { facingMode: "user",
         width: { ideal: vertical ? 1080 : 1920 },
         height: { ideal: vertical ? 1920 : 1080 },
-        frameRate: { ideal: 30 } }, audio: true },
+        frameRate: { ideal: 30 },
+        advanced: [{ focusMode: "continuous" }] }, audio: true },
     { video: { facingMode: "user",
         width: { ideal: vertical ? 720 : 1280 },
         height: { ideal: vertical ? 1280 : 720 } }, audio: true },
@@ -443,6 +460,7 @@ async function openCamera() {
     preview.srcObject = null;
     studio.stream = null;
     setCameraUiLive(false);
+    updateCameraQuality();
     const name = lastError && lastError.name ? lastError.name : "";
     if (name === "NotAllowedError" || name === "SecurityError") {
       showCameraError("Camera permission was denied. Please allow camera and microphone access in your browser settings, then tap Open camera again. Nothing is recorded or uploaded without your permission.");
@@ -460,13 +478,22 @@ async function openCamera() {
       studio.stream = null;
       $("#camera-preview").srcObject = null;
       setCameraUiLive(false);
+      updateCameraQuality();
       showCameraError("Camera stopped. Tap Open camera again and wait until you see your face.");
     }
   };
   const preview = $("#camera-preview");
   preview.srcObject = stream;
+  preview.onloadedmetadata = updateCameraQuality;
+  preview.onresize = updateCameraQuality;
   await preview.play().catch(() => {});
+  /* Ask for continuous autofocus where the phone supports it.
+     Guarded: unsupported focusMode must never break the camera. */
+  if (vTrack && vTrack.applyConstraints) {
+    try { await vTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) {}
+  }
   setCameraUiLive(true);
+  updateCameraQuality();
   if (micMissing) {
     $("#camera-open").textContent = "Reopen camera";
     $("#camera-open").disabled = false;
@@ -564,13 +591,15 @@ function pickMimeType() {
    live preview looks fine — the take comes out black and tiny.
    Drawing the preview video into a fixed-size canvas and recording
    canvas.captureStream() gives the encoder plain frames at a known
-   size (720x1280 vertical / 1280x720 horizontal), which records
+   size (1080x1920 vertical / 1920x1080 horizontal), which records
    reliably. Framing matches the preview: cover-fit, anchored
    slightly above centre, mirrored when the Mirror toggle is on. */
 function drawRecordFrame() {
   const canvas = studio.recordCanvas, ctx = studio.recordCtx;
   const video = $("#camera-preview");
   if (!canvas || !ctx) return;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
@@ -605,8 +634,8 @@ function stopRecordPipeline() {
 function buildRecordStream() {
   const vertical = studio.orientation === "vertical";
   const canvas = document.createElement("canvas");
-  canvas.width = vertical ? 720 : 1280;
-  canvas.height = vertical ? 1280 : 720;
+  canvas.width = vertical ? 1080 : 1920;
+  canvas.height = vertical ? 1920 : 1080;
   if (typeof canvas.captureStream !== "function") return null;
   studio.recordCanvas = canvas;
   studio.recordCtx = canvas.getContext("2d");
@@ -629,7 +658,7 @@ function beginRecording() {
   studio.chunks = [];
   const recordStream = buildRecordStream() || studio.stream;
   const mimeType = pickMimeType();
-  const recorderOptions = { videoBitsPerSecond: 8000000, audioBitsPerSecond: 128000 };
+  const recorderOptions = { videoBitsPerSecond: 12000000, audioBitsPerSecond: 128000 };
   if (mimeType) recorderOptions.mimeType = mimeType;
   try {
     try {
