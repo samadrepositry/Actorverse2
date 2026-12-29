@@ -155,13 +155,22 @@
       <label>Text size <span id="text-size-val">22</span>
         <input type="range" id="text-size" min="16" max="56" step="1" value="22">
       </label>
-      <label>Scroll speed <span id="speed-val">4</span>
-        <input type="range" id="scroll-speed" min="1" max="10" step="1" value="4">
+      <label>Scroll speed <span id="speed-val">3</span>
+        <input type="range" id="scroll-speed" min="1" max="10" step="1" value="3">
       </label>
     </div>
 
-    <div class="camera-wrap">
+    <div class="filter-row" role="group" aria-label="Camera options">
+      <button class="chip active" id="orient-vertical" type="button">▯ Vertical</button>
+      <button class="chip" id="orient-horizontal" type="button">▭ Horizontal</button>
+      <button class="chip active" id="mirror-toggle" type="button">Mirror</button>
+      <button class="chip" id="grid-toggle" type="button">Grid lines</button>
+    </div>
+
+    <div class="camera-wrap vertical" id="camera-wrap">
       <video id="camera-preview" playsinline muted autoplay></video>
+      <div id="grid-overlay" class="grid-overlay hidden" aria-hidden="true"></div>
+      <div id="countdown" class="countdown hidden" aria-hidden="true">3</div>
       <div id="prompter" class="prompter" aria-hidden="true"><div id="prompter-text"></div></div>
       <div id="camera-placeholder" class="camera-placeholder">
         <div class="area-icon">🎥</div>
@@ -169,6 +178,7 @@
       </div>
       <div id="rec-indicator" class="rec-indicator hidden"><span class="rec-dot"></span> REC <span id="rec-time">00:00</span></div>
     </div>
+    <p class="timer-note">Best quality your phone camera allows is requested automatically. Final quality depends on your phone camera and light — bright, even light on the face gives the clearest result.</p>
     <p id="camera-error" class="error hidden" role="alert"></p>
 
     <div class="timer-controls">
@@ -178,7 +188,7 @@
     </div>
     <div class="timer-controls">
       <button class="btn btn-record" id="record-start" disabled>● Record</button>
-      <button class="btn btn-ghost" id="record-stop" disabled>■ Stop</button>
+      <button class="btn btn-ghost btn-stop-big" id="record-stop" disabled>■ Stop recording</button>
     </div>
 
     <div id="take-panel" class="take-panel hidden">

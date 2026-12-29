@@ -318,6 +318,8 @@ const studio = {
   stream: null, recorder: null, chunks: [], recording: false,
   recStartedAt: 0, recInterval: null, takeUrl: null,
   scrolling: false, scrollRaf: null, scrollY: 0, lastScrollTick: 0,
+  orientation: "vertical", mirror: true, grid: false,
+  countingDown: false, countdownTimers: [],
 };
 const scriptInput = $("#script-input");
 const prompterText = $("#prompter-text");
@@ -340,6 +342,18 @@ function showCameraError(message) {
 }
 function hideCameraError() { $("#camera-error").classList.add("hidden"); }
 
+function cameraConstraints() {
+  const vertical = studio.orientation === "vertical";
+  return {
+    video: {
+      facingMode: "user",
+      width: { ideal: vertical ? 1080 : 1920 },
+      height: { ideal: vertical ? 1920 : 1080 },
+      frameRate: { ideal: 30 },
+    },
+    audio: true,
+  };
+}
 async function openCamera() {
   hideCameraError();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -347,10 +361,8 @@ async function openCamera() {
     return;
   }
   try {
-    studio.stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: true,
-    });
+    if (studio.stream) studio.stream.getTracks().forEach((t) => t.stop());
+    studio.stream = await navigator.mediaDevices.getUserMedia(cameraConstraints());
     const preview = $("#camera-preview");
     preview.srcObject = studio.stream;
     await preview.play().catch(() => {});
@@ -373,12 +385,34 @@ async function openCamera() {
 }
 $("#camera-open").addEventListener("click", openCamera);
 
+function setOrientation(orientation) {
+  if (studio.recording || studio.countingDown) return;
+  studio.orientation = orientation;
+  $("#camera-wrap").classList.toggle("vertical", orientation === "vertical");
+  $("#camera-wrap").classList.toggle("horizontal", orientation === "horizontal");
+  $("#orient-vertical").classList.toggle("active", orientation === "vertical");
+  $("#orient-horizontal").classList.toggle("active", orientation === "horizontal");
+  if (studio.stream) openCamera();
+}
+$("#orient-vertical").addEventListener("click", () => setOrientation("vertical"));
+$("#orient-horizontal").addEventListener("click", () => setOrientation("horizontal"));
+$("#mirror-toggle").addEventListener("click", () => {
+  studio.mirror = !studio.mirror;
+  $("#camera-preview").classList.toggle("no-mirror", !studio.mirror);
+  $("#mirror-toggle").classList.toggle("active", studio.mirror);
+});
+$("#grid-toggle").addEventListener("click", () => {
+  studio.grid = !studio.grid;
+  $("#grid-overlay").classList.toggle("hidden", !studio.grid);
+  $("#grid-toggle").classList.toggle("active", studio.grid);
+});
+
 /* Prompter scrolling: speed 1..10 maps to pixels per second. */
 function scrollLoop(now) {
   if (!studio.scrolling) return;
   const dt = (now - studio.lastScrollTick) / 1000;
   studio.lastScrollTick = now;
-  const pxPerSec = 12 + Number($("#scroll-speed").value) * 11;
+  const pxPerSec = 8 + (Number($("#scroll-speed").value) - 1) * (52 / 9);
   studio.scrollY += pxPerSec * dt;
   const maxScroll = Math.max(0, prompterText.scrollHeight - $("#prompter").clientHeight + 60);
   if (studio.scrollY >= maxScroll) {
@@ -425,7 +459,7 @@ function pickMimeType() {
   return "";
 }
 
-function startRecording() {
+function beginRecording() {
   hideCameraError();
   if (!studio.stream) { showCameraError("Open the camera first, then tap Record."); return; }
   if (typeof MediaRecorder === "undefined") {
@@ -434,10 +468,16 @@ function startRecording() {
   }
   studio.chunks = [];
   const mimeType = pickMimeType();
+  const recorderOptions = { videoBitsPerSecond: 8000000, audioBitsPerSecond: 128000 };
+  if (mimeType) recorderOptions.mimeType = mimeType;
   try {
-    studio.recorder = mimeType
-      ? new MediaRecorder(studio.stream, { mimeType })
-      : new MediaRecorder(studio.stream);
+    try {
+      studio.recorder = new MediaRecorder(studio.stream, recorderOptions);
+    } catch (e) {
+      studio.recorder = mimeType
+        ? new MediaRecorder(studio.stream, { mimeType })
+        : new MediaRecorder(studio.stream);
+    }
   } catch (err) {
     showCameraError("Recording could not start on this device. Try closing other camera apps and record again.");
     return;
@@ -463,6 +503,7 @@ function startRecording() {
   startScrolling();
 }
 function stopRecording() {
+  if (studio.countingDown) { cancelCountdown(); return; }
   if (studio.recorder && studio.recording) studio.recorder.stop();
   studio.recording = false;
   clearInterval(studio.recInterval);
@@ -493,6 +534,40 @@ function finishTake() {
     "Video file: " + filename + " · " + (blob.size / (1024 * 1024)).toFixed(2) + " MB · format " + ext.toUpperCase();
   $("#take-panel").classList.remove("hidden");
   $("#take-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function startRecording() {
+  hideCameraError();
+  if (!studio.stream) { showCameraError("Open the camera first, then tap Record."); return; }
+  if (studio.recording || studio.countingDown) return;
+  studio.countingDown = true;
+  studio.scrollY = 0;
+  prompterText.style.transform = "translateY(0px)";
+  stopScrolling();
+  $("#record-start").disabled = true;
+  $("#record-stop").disabled = false;
+  const overlay = $("#countdown");
+  overlay.classList.remove("hidden");
+  [3, 2, 1].forEach((n, i) => {
+    studio.countdownTimers.push(setTimeout(() => {
+      overlay.textContent = String(n);
+      beep(660, 140);
+    }, i * 800));
+  });
+  studio.countdownTimers.push(setTimeout(() => {
+    overlay.classList.add("hidden");
+    studio.countingDown = false;
+    studio.countdownTimers = [];
+    beep(990, 220);
+    beginRecording();
+  }, 3 * 800));
+}
+function cancelCountdown() {
+  studio.countdownTimers.forEach((t) => clearTimeout(t));
+  studio.countdownTimers = [];
+  studio.countingDown = false;
+  $("#countdown").classList.add("hidden");
+  $("#record-start").disabled = false;
+  $("#record-stop").disabled = true;
 }
 $("#record-start").addEventListener("click", startRecording);
 $("#record-stop").addEventListener("click", stopRecording);
