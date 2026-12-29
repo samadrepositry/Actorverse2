@@ -324,11 +324,25 @@ const studio = {
 const scriptInput = $("#script-input");
 const prompterText = $("#prompter-text");
 
+function prompterMaxScroll() {
+  /* Text scrolls inside the compact top band only. The band has .5rem
+     top + bottom padding (16px), so the last line stops at the band's
+     bottom edge instead of scrolling up into empty space. */
+  return Math.max(0, prompterText.scrollHeight - $("#prompter").clientHeight + 16);
+}
 function syncPrompter() {
   prompterText.textContent = scriptInput.value.trim() || "Your script will appear here.";
   prompterText.style.fontSize = $("#text-size").value + "px";
+  /* Keep the band about 3 lines tall at the chosen text size (CSS caps
+     it at 28% of the frame height). */
+  $("#camera-wrap").style.setProperty("--prompter-font-size", $("#text-size").value + "px");
   $("#text-size-val").textContent = $("#text-size").value;
   $("#speed-val").textContent = $("#scroll-speed").value;
+  /* If the text got shorter/smaller, pull the scroll back into range. */
+  if (studio.scrollY > prompterMaxScroll()) {
+    studio.scrollY = prompterMaxScroll();
+    prompterText.style.transform = "translateY(" + (-studio.scrollY) + "px)";
+  }
 }
 scriptInput.addEventListener("input", syncPrompter);
 $("#text-size").addEventListener("input", syncPrompter);
@@ -414,7 +428,7 @@ function scrollLoop(now) {
   studio.lastScrollTick = now;
   const pxPerSec = 8 + (Number($("#scroll-speed").value) - 1) * (52 / 9);
   studio.scrollY += pxPerSec * dt;
-  const maxScroll = Math.max(0, prompterText.scrollHeight - $("#prompter").clientHeight + 60);
+  const maxScroll = prompterMaxScroll();
   if (studio.scrollY >= maxScroll) {
     studio.scrollY = maxScroll;
     prompterText.style.transform = "translateY(" + (-studio.scrollY) + "px)";
