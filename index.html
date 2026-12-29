@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ACTORVERSE — Train Your Body, Voice &amp; Emotions</title>
+<meta name="description" content="ACTORVERSE: guided acting training — physical fitness, breathing, voice, acting exercises, precision timer and a teleprompter camera studio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;800&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="spotlight" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="#home" data-nav="home"><span class="brand-mark">A</span> ACTORVERSE</a>
+  <nav class="topnav" aria-label="Main">
+    <button data-nav="home">Home</button>
+    <button data-nav="library">Exercises</button>
+    <button data-nav="breathing">Breathing</button>
+    <button data-nav="studio">Studio</button>
+    <button data-nav="today">Today</button>
+  </nav>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section id="view-home" class="view active">
+    <div class="hero">
+      <p class="eyebrow">The actor's training ground</p>
+      <h1>Train your body.<br>Master your voice.<br><span class="gold">Become unforgettable.</span></h1>
+      <p class="lede">Guided, timed sessions for every level — from your first warm-up to audition day.</p>
+      <div class="hero-actions">
+        <button class="btn btn-gold" data-nav="library">Start training free</button>
+        <button class="btn btn-ghost" data-nav="studio">Open camera studio</button>
+      </div>
+      <div class="hero-stats">
+        <div><strong id="stat-exercises">16</strong><span>exercises</span></div>
+        <div><strong>5</strong><span>training areas</span></div>
+        <div><strong id="stat-done">0</strong><span>done today</span></div>
+      </div>
+    </div>
+
+    <h2 class="section-title">Training areas</h2>
+    <div class="area-grid">
+      <article class="area-card" data-area="fitness" tabindex="0" role="button" aria-label="Open Physical Fitness exercises">
+        <div class="area-icon">🏃</div><h3>Physical Fitness</h3>
+        <p>Mobility, posture, balance and physical theatre.</p><span class="area-link">Browse exercises →</span>
+      </article>
+      <article class="area-card" data-area="breathing" tabindex="0" role="button" aria-label="Open Breathing exercises">
+        <div class="area-icon">🌬️</div><h3>Breathing</h3>
+        <p>Diaphragmatic, box and controlled exhalation.</p><span class="area-link">Browse exercises →</span>
+      </article>
+      <article class="area-card" data-area="voice" tabindex="0" role="button" aria-label="Open Voice exercises">
+        <div class="area-icon">🎙️</div><h3>Voice</h3>
+        <p>Resonance, projection, diction and dialogue.</p><span class="area-link">Browse exercises →</span>
+      </article>
+      <article class="area-card" data-area="acting" tabindex="0" role="button" aria-label="Open Acting exercises">
+        <div class="area-icon">🎭</div><h3>Acting</h3>
+        <p>Emotion, listening, observation and character.</p><span class="area-link">Browse exercises →</span>
+      </article>
+      <article class="area-card area-wide" data-nav="library" tabindex="0" role="button" aria-label="Open Precision Timer exercises">
+        <div class="area-icon">⏱️</div><h3>Precision Timer</h3>
+        <p>Sets, reps, rest and auto-advance that never drifts. Every exercise session runs on the precision timer.</p>
+        <span class="area-link">Start a timed session →</span>
+      </article>
+    </div>
+
+    <div class="cta-card">
+      <h3>Record a self-tape today</h3>
+      <p>Write your script, set the scroll speed, turn on the front camera and record. The finished video downloads to your phone.</p>
+      <button class="btn btn-gold" data-nav="studio">Go to Studio</button>
+    </div>
+  </section>
+
+  <!-- LIBRARY -->
+  <section id="view-library" class="view">
+    <h2 class="section-title">Exercise library</h2>
+    <div class="filter-row" role="tablist" aria-label="Filter by area">
+      <button class="chip active" data-filter="all">All</button>
+      <button class="chip" data-filter="fitness">Fitness</button>
+      <button class="chip" data-filter="breathing">Breathing</button>
+      <button class="chip" data-filter="voice">Voice</button>
+      <button class="chip" data-filter="acting">Acting</button>
+    </div>
+    <div id="exercise-grid" class="exercise-grid"></div>
+
+    <div id="session-panel" class="session-panel hidden" aria-live="polite">
+      <div class="session-head">
+        <div>
+          <p class="eyebrow" id="session-area">Session</p>
+          <h3 id="session-title">Exercise</h3>
+        </div>
+        <button class="btn btn-ghost btn-small" id="session-close">Close</button>
+      </div>
+      <p id="session-instructions" class="session-instructions"></p>
+      <div class="timer-ring-wrap">
+        <svg class="timer-ring" viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="ring-bg" cx="100" cy="100" r="88"></circle>
+          <circle class="ring-fg" id="ring-fg" cx="100" cy="100" r="88"></circle>
+        </svg>
+        <div class="timer-center">
+          <div id="timer-phase" class="timer-phase">Ready</div>
+          <div id="timer-clock" class="timer-clock">00:00</div>
+          <div id="timer-set" class="timer-set">Set 1 of 1</div>
+        </div>
+      </div>
+      <div class="timer-controls">
+        <button class="btn btn-gold" id="timer-start">Start</button>
+        <button class="btn btn-ghost" id="timer-pause" disabled>Pause</button>
+        <button class="btn btn-ghost" id="timer-reset">Reset</button>
+      </div>
+      <p id="timer-note" class="timer-note"></p>
+    </div>
+  </section>
+
+  <!-- BREATHING -->
+  <section id="view-breathing" class="view">
+    <h2 class="section-title">Breathing trainer</h2>
+    <p class="lede">Sit tall, shoulders down. Breathe through the nose and let the belly rise first.</p>
+    <div class="filter-row">
+      <button class="chip active" data-breath="box">Box breathing 4-4-4-4</button>
+      <button class="chip" data-breath="diaphragm">Diaphragmatic 4-2-6</button>
+    </div>
+    <div class="breath-stage">
+      <div id="breath-circle" class="breath-circle"><span id="breath-label">Ready</span></div>
+      <div id="breath-count" class="breath-count">—</div>
+      <div id="breath-rounds" class="breath-rounds">Rounds completed: 0</div>
+    </div>
+    <div class="timer-controls">
+      <button class="btn btn-gold" id="breath-start">Start breathing</button>
+      <button class="btn btn-ghost" id="breath-stop" disabled>Stop</button>
+    </div>
+    <div class="info-card">
+      <h3>How it works</h3>
+      <p><strong>Box breathing:</strong> inhale 4, hold 4, exhale 4, hold 4. Calms the nerves before an audition.</p>
+      <p><strong>Diaphragmatic:</strong> inhale 4 into the belly, hold 2, exhale slowly for 6. Builds the breath support your voice needs.</p>
+    </div>
+  </section>
+
+  <!-- STUDIO / TELEPROMPTER + CAMERA -->
+  <section id="view-studio" class="view">
+    <h2 class="section-title">Teleprompter camera studio</h2>
+    <p class="lede">Write your script, open the front camera, record your take, then save the video to your phone gallery.</p>
+
+    <label class="field-label" for="script-input">Your script</label>
+    <textarea id="script-input" rows="6" placeholder="Type or paste your dialogue here…">Assalam-o-Alaikum. My name is Abdul Samad Rind. I am an actor from Pakistan. This is my self-tape. Watch my eyes, listen to my voice — I am ready.</textarea>
+
+    <div class="controls-grid">
+      <label>Text size <span id="text-size-val">28</span>
+        <input type="range" id="text-size" min="18" max="56" step="1" value="28">
+      </label>
+      <label>Scroll speed <span id="speed-val">4</span>
+        <input type="range" id="scroll-speed" min="1" max="10" step="1" value="4">
+      </label>
+    </div>
+
+    <div class="camera-wrap">
+      <video id="camera-preview" playsinline muted autoplay></video>
+      <div id="prompter" class="prompter" aria-hidden="true"><div id="prompter-text"></div></div>
+      <div id="camera-placeholder" class="camera-placeholder">
+        <div class="area-icon">🎥</div>
+        <p>Camera is off. Tap “Open camera” and allow permission. Your video stays on your phone — nothing is uploaded.</p>
+      </div>
+      <div id="rec-indicator" class="rec-indicator hidden"><span class="rec-dot"></span> REC <span id="rec-time">00:00</span></div>
+    </div>
+    <p id="camera-error" class="error hidden" role="alert"></p>
+
+    <div class="timer-controls">
+      <button class="btn btn-gold" id="camera-open">Open camera</button>
+      <button class="btn btn-ghost" id="prompter-toggle" disabled>Start scrolling</button>
+      <button class="btn btn-ghost" id="prompter-top" disabled>Top</button>
+    </div>
+    <div class="timer-controls">
+      <button class="btn btn-record" id="record-start" disabled>● Record</button>
+      <button class="btn btn-ghost" id="record-stop" disabled>■ Stop</button>
+    </div>
+
+    <div id="take-panel" class="take-panel hidden">
+      <h3>Your take</h3>
+      <video id="take-preview" controls playsinline></video>
+      <p id="take-meta" class="timer-note"></p>
+      <div class="timer-controls">
+        <a id="take-download" class="btn btn-gold" href="#" download>⬇ Save / Download Video</a>
+        <button class="btn btn-ghost" id="take-discard">Discard take</button>
+      </div>
+      <p class="timer-note">On phones, the downloaded video file goes to your Downloads / gallery. It is the actual video — never the script text.</p>
+    </div>
+  </section>
+
+  <!-- TODAY -->
+  <section id="view-today" class="view">
+    <h2 class="section-title">Daily practice</h2>
+    <p class="lede" id="today-date"></p>
+    <div class="progress-wrap"><div id="today-progress" class="progress-bar"></div></div>
+    <p id="today-summary" class="timer-note"></p>
+    <ul id="checklist" class="checklist"></ul>
+    <form id="add-task-form" class="add-task">
+      <input type="text" id="add-task-input" placeholder="Add your own practice task…" maxlength="90" autocomplete="off">
+      <button class="btn btn-gold" type="submit">Add</button>
+    </form>
+    <button class="btn btn-ghost" id="reset-day">Reset today</button>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>ACTORVERSE — train daily, record weekly, audition honestly.</p>
+  <p class="footer-small">Free training app. Your checklist and videos stay on your device.</p>
+</footer>
+
+<nav class="bottomnav" aria-label="Mobile">
+  <button data-nav="home" class="active"><span>🏠</span>Home</button>
+  <button data-nav="library"><span>🏋️</span>Exercises</button>
+  <button data-nav="breathing"><span>🌬️</span>Breath</button>
+  <button data-nav="studio"><span>🎥</span>Studio</button>
+  <button data-nav="today"><span>✅</span>Today</button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>

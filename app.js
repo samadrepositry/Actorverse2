@@ -1,0 +1,583 @@
+"use strict";
+
+/* ACTORVERSE — vanilla JS acting training app.
+   Features: exercise library + precision timer, breathing trainer,
+   teleprompter + camera recording (video file download), daily checklist. */
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+/* ---------- Navigation ---------- */
+function showView(name) {
+  $$(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
+  $$("[data-nav]").forEach((b) => {
+    if (b.closest(".bottomnav") || b.closest(".topnav")) {
+      b.classList.toggle("active", b.dataset.nav === name);
+    }
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+document.addEventListener("click", (e) => {
+  const nav = e.target.closest("[data-nav]");
+  if (nav) { showView(nav.dataset.nav); return; }
+  const area = e.target.closest("[data-area]");
+  if (area) { showView("library"); setFilter(area.dataset.area); }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-area]")) {
+    e.preventDefault();
+    showView("library");
+    setFilter(e.target.dataset.area);
+  }
+});
+
+/* ---------- Exercise data ---------- */
+/* work = seconds per set, rest = seconds between sets */
+const EXERCISES = [
+  // Physical Fitness
+  { id: "fit-posture", area: "fitness", title: "Posture Reset & Alignment",
+    instructions: "Stand tall against a wall: heels, hips, shoulders and head touching.\nTuck the chin slightly, lengthen the neck, breathe slowly.\nStep away from the wall and keep the same alignment while you walk in place.",
+    sets: 3, reps: "hold + walk", work: 45, rest: 20 },
+  { id: "fit-mobility", area: "fitness", title: "Joint Mobility Flow",
+    instructions: "Slow circles: neck, shoulders, elbows, wrists, hips, knees, ankles.\nMove gently, never force a joint. Keep breathing out on the effort.\nThis wakes the body up before scene work.",
+    sets: 2, reps: "8 circles each joint", work: 90, rest: 30 },
+  { id: "fit-balance", area: "fitness", title: "Balance & Stillness",
+    instructions: "Stand on one leg, eyes fixed on one point. Arms relaxed.\nWhen you wobble, breathe and recover — do not hop.\nSwitch legs each set. Stillness on stage starts here.",
+    sets: 4, reps: "1 leg per set", work: 40, rest: 15 },
+  { id: "fit-physical-theatre", area: "fitness", title: "Physical Theatre: Elements Walk",
+    instructions: "Walk the room as Earth (heavy, slow), then Water (flowing), then Fire (sharp, quick), then Air (light, floating).\nChange element every time the timer beeps a new set.\nLet the whole body change, not just the face.",
+    sets: 4, reps: "1 element per set", work: 60, rest: 15 },
+
+  // Breathing
+  { id: "br-box", area: "breathing", title: "Box Breathing 4-4-4-4",
+    instructions: "Inhale through the nose for 4 counts.\nHold for 4. Exhale for 4. Hold empty for 4.\nUse the Breathing tab's animated circle to stay in rhythm.",
+    sets: 3, reps: "4 rounds per set", work: 64, rest: 20 },
+  { id: "br-diaphragm", area: "breathing", title: "Diaphragmatic Breathing",
+    instructions: "One hand on the belly, one on the chest.\nInhale so only the belly hand rises. Exhale slowly through pursed lips.\nThe chest stays quiet — this is breath support for the voice.",
+    sets: 3, reps: "8 breaths per set", work: 60, rest: 20 },
+  { id: "br-exhale", area: "breathing", title: "Controlled Exhalation (Hiss)",
+    instructions: "Inhale fully, then hiss 'sss' on one long, even breath.\nKeep the sound steady — no squeezing at the end.\nAim to make each set's hiss longer and smoother.",
+    sets: 4, reps: "3 hisses per set", work: 45, rest: 20 },
+  { id: "br-count", area: "breathing", title: "Breath + Counting Aloud",
+    instructions: "Inhale, then count aloud on one breath: 1, 2, 3… as far as you can.\nKeep the volume even, not fading at the end.\nNote your number each set and beat it gently.",
+    sets: 3, reps: "2 counts per set", work: 50, rest: 25 },
+
+  // Voice
+  { id: "vo-hum", area: "voice", title: "Resonance Humming",
+    instructions: "Hum on 'mmm' at a comfortable pitch. Feel the buzz in the lips and face.\nSlide the pitch slowly up and down like a siren.\nThen open into 'mah, meh, mee, moh, moo'.",
+    sets: 3, reps: "6 hums per set", work: 60, rest: 20 },
+  { id: "vo-projection", area: "voice", title: "Projection Without Shouting",
+    instructions: "Stand tall, breathe low. Speak one line to the far wall.\nSend the voice forward from the belly, not the throat.\nLouder by support, never by squeezing.",
+    sets: 4, reps: "5 lines per set", work: 45, rest: 20 },
+  { id: "vo-diction", area: "voice", title: "Diction & Articulation",
+    instructions: "Exaggerate the lips and tongue: 'pa-ta-ka, pa-ta-ka' faster each round.\nThen a tongue twister slowly, then at speed, keeping every sound clear.\nClarity first, speed second.",
+    sets: 3, reps: "4 rounds per set", work: 60, rest: 20 },
+  { id: "vo-dialogue", area: "voice", title: "Dialogue Colours",
+    instructions: "Take one neutral line: 'I did not expect to see you here.'\nSay it happy, angry, afraid, in love, and exhausted.\nSame words — let breath and pitch carry the meaning.",
+    sets: 3, reps: "5 colours per set", work: 75, rest: 25 },
+
+  // Acting
+  { id: "ac-emotion", area: "acting", title: "Silent Emotion",
+    instructions: "No words. Receive bad news, then good news, then a secret.\nLet it land in the eyes and breath before the face moves.\nFilm it in the Studio and watch it back honestly.",
+    sets: 3, reps: "1 emotion per set", work: 60, rest: 20 },
+  { id: "ac-listening", area: "acting", title: "Listening & Reaction",
+    instructions: "Play a recorded voice or read a partner's lines silently.\nYour job is only to listen and react truthfully.\nActing is reacting — do less, mean more.",
+    sets: 3, reps: "1 scene per set", work: 90, rest: 30 },
+  { id: "ac-observation", area: "acting", title: "Observation: Animal & Object",
+    instructions: "Become an animal: weight, rhythm, eyes, breath.\nThen become an object melting, freezing, or waking up.\nCommit fully — half-hearted reads as false on camera.",
+    sets: 4, reps: "1 study per set", work: 60, rest: 15 },
+  { id: "ac-character", area: "acting", title: "Character Walk & Voice",
+    instructions: "Invent a character: age, job, one secret.\nWalk as them, sit as them, then speak one line as them.\nChange one thing each set: tempo, posture, or pitch.",
+    sets: 3, reps: "1 character per set", work: 90, rest: 30 },
+];
+
+const AREA_LABELS = { fitness: "Physical Fitness", breathing: "Breathing", voice: "Voice", acting: "Acting" };
+
+function fmt(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}
+function beep(freq, ms) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = beep._ctx || (beep._ctx = new Ctx());
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.frequency.value = freq || 880;
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (ms || 180) / 1000);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + (ms || 180) / 1000);
+  } catch (e) { /* audio is optional */ }
+  if (navigator.vibrate) navigator.vibrate(60);
+}
+
+/* ---------- Exercise library ---------- */
+const grid = $("#exercise-grid");
+function renderExercises(filter) {
+  grid.innerHTML = "";
+  EXERCISES.filter((ex) => filter === "all" || ex.area === filter).forEach((ex) => {
+    const total = ex.sets * ex.work + (ex.sets - 1) * ex.rest;
+    const card = document.createElement("article");
+    card.className = "exercise-card";
+    card.innerHTML =
+      '<span class="tag">' + AREA_LABELS[ex.area] + "</span>" +
+      "<h3></h3><p></p>" +
+      '<div class="exercise-meta"><strong>' + ex.sets + " sets</strong> · " + ex.reps +
+      " · work " + fmt(ex.work) + " · rest " + fmt(ex.rest) + " · total " + fmt(total) + "</div>" +
+      '<button class="btn btn-gold">Start session</button>';
+    card.querySelector("h3").textContent = ex.title;
+    card.querySelector("p").textContent = ex.instructions.split("\n")[0];
+    card.querySelector("button").addEventListener("click", () => openSession(ex));
+    grid.appendChild(card);
+  });
+}
+function setFilter(filter) {
+  $$("[data-filter]").forEach((c) => c.classList.toggle("active", c.dataset.filter === filter));
+  renderExercises(filter);
+}
+$$("[data-filter]").forEach((c) => c.addEventListener("click", () => setFilter(c.dataset.filter)));
+$("#stat-exercises").textContent = String(EXERCISES.length);
+renderExercises("all");
+
+/* ---------- Precision timer (sets / reps / rest, auto-advance) ---------- */
+const timer = {
+  exercise: null, phase: "ready", setIndex: 0, remaining: 0, phaseTotal: 0,
+  running: false, raf: null, lastTick: 0,
+};
+const RING = 2 * Math.PI * 88;
+
+function openSession(ex) {
+  stopTimer();
+  timer.exercise = ex; timer.phase = "ready"; timer.setIndex = 0;
+  timer.remaining = ex.work; timer.phaseTotal = ex.work; timer.running = false;
+  $("#session-area").textContent = AREA_LABELS[ex.area] + " session";
+  $("#session-title").textContent = ex.title;
+  $("#session-instructions").textContent = ex.instructions;
+  $("#session-panel").classList.remove("hidden");
+  $("#timer-start").textContent = "Start";
+  $("#timer-start").disabled = false;
+  $("#timer-pause").disabled = true;
+  $("#timer-note").textContent = ex.sets + " sets · " + ex.reps + " · rest " + fmt(ex.rest) + " between sets. The timer auto-advances.";
+  drawTimer();
+  $("#session-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function drawTimer() {
+  const ex = timer.exercise;
+  $("#timer-clock").textContent = fmt(timer.remaining);
+  const phaseLabel = { ready: "Ready", work: "Work", rest: "Rest", done: "Complete" }[timer.phase];
+  $("#timer-phase").textContent = phaseLabel;
+  $("#timer-set").textContent = ex
+    ? "Set " + Math.min(timer.setIndex + 1, ex.sets) + " of " + ex.sets
+    : "Set 1 of 1";
+  const frac = timer.phaseTotal > 0 ? timer.remaining / timer.phaseTotal : 0;
+  const ring = $("#ring-fg");
+  ring.style.strokeDasharray = String(RING);
+  ring.style.strokeDashoffset = String(RING * (1 - frac));
+  ring.classList.toggle("rest", timer.phase === "rest");
+}
+function timerLoop(now) {
+  if (!timer.running) return;
+  const dt = (now - timer.lastTick) / 1000;
+  timer.lastTick = now;
+  timer.remaining -= dt;
+  if (timer.remaining <= 0) { advancePhase(); }
+  drawTimer();
+  if (timer.running) timer.raf = requestAnimationFrame(timerLoop);
+}
+function advancePhase() {
+  const ex = timer.exercise;
+  if (timer.phase === "work") {
+    beep(880, 200);
+    if (timer.setIndex + 1 >= ex.sets) {
+      timer.phase = "done"; timer.remaining = 0; timer.phaseTotal = 1;
+      stopTimer();
+      $("#timer-note").textContent = "Session complete. Well done — tick it off in Today.";
+      $("#timer-start").textContent = "Start again";
+      $("#timer-start").disabled = false;
+      $("#timer-pause").disabled = true;
+      beep(660, 250); setTimeout(() => beep(990, 350), 260);
+      return;
+    }
+    timer.phase = "rest"; timer.remaining = ex.rest; timer.phaseTotal = ex.rest;
+  } else if (timer.phase === "rest") {
+    beep(1175, 200);
+    timer.setIndex += 1;
+    timer.phase = "work"; timer.remaining = ex.work; timer.phaseTotal = ex.work;
+  }
+}
+function startTimer() {
+  if (!timer.exercise) return;
+  if (timer.phase === "ready" || timer.phase === "done") {
+    timer.phase = "work"; timer.setIndex = 0;
+    timer.remaining = timer.exercise.work; timer.phaseTotal = timer.exercise.work;
+  }
+  timer.running = true;
+  timer.lastTick = performance.now();
+  $("#timer-start").disabled = true;
+  $("#timer-pause").disabled = false;
+  timer.raf = requestAnimationFrame(timerLoop);
+  drawTimer();
+}
+function stopTimer() {
+  timer.running = false;
+  if (timer.raf) cancelAnimationFrame(timer.raf);
+  timer.raf = null;
+}
+$("#timer-start").addEventListener("click", startTimer);
+$("#timer-pause").addEventListener("click", () => {
+  stopTimer();
+  $("#timer-start").textContent = "Resume";
+  $("#timer-start").disabled = false;
+  $("#timer-pause").disabled = true;
+});
+$("#timer-reset").addEventListener("click", () => { if (timer.exercise) openSession(timer.exercise); });
+$("#session-close").addEventListener("click", () => {
+  stopTimer();
+  $("#session-panel").classList.add("hidden");
+});
+
+/* ---------- Breathing trainer ---------- */
+const BREATH_PATTERNS = {
+  box: [
+    { label: "Breathe in", seconds: 4, grow: true },
+    { label: "Hold", seconds: 4, grow: true },
+    { label: "Breathe out", seconds: 4, grow: false },
+    { label: "Hold", seconds: 4, grow: false },
+  ],
+  diaphragm: [
+    { label: "Belly in", seconds: 4, grow: true },
+    { label: "Hold", seconds: 2, grow: true },
+    { label: "Slow out", seconds: 6, grow: false },
+  ],
+};
+const breath = { pattern: "box", step: 0, rounds: 0, running: false, timeout: null, interval: null };
+
+function setBreathPattern(name) {
+  stopBreathing();
+  breath.pattern = name; breath.rounds = 0;
+  $$("[data-breath]").forEach((c) => c.classList.toggle("active", c.dataset.breath === name));
+  $("#breath-rounds").textContent = "Rounds completed: 0";
+  $("#breath-label").textContent = "Ready";
+  $("#breath-count").textContent = "—";
+}
+$$("[data-breath]").forEach((c) => c.addEventListener("click", () => setBreathPattern(c.dataset.breath)));
+
+function breathStep() {
+  if (!breath.running) return;
+  const steps = BREATH_PATTERNS[breath.pattern];
+  const step = steps[breath.step];
+  const circle = $("#breath-circle");
+  circle.style.transitionDuration = step.seconds + "s";
+  circle.classList.toggle("grow", step.grow);
+  circle.classList.toggle("shrink", !step.grow);
+  $("#breath-label").textContent = step.label;
+  let left = step.seconds;
+  $("#breath-count").textContent = String(left);
+  clearInterval(breath.interval);
+  breath.interval = setInterval(() => {
+    left -= 1;
+    if (left > 0) $("#breath-count").textContent = String(left);
+  }, 1000);
+  beep(step.grow ? 520 : 392, 140);
+  breath.timeout = setTimeout(() => {
+    breath.step += 1;
+    if (breath.step >= steps.length) {
+      breath.step = 0;
+      breath.rounds += 1;
+      $("#breath-rounds").textContent = "Rounds completed: " + breath.rounds;
+    }
+    breathStep();
+  }, step.seconds * 1000);
+}
+function stopBreathing() {
+  breath.running = false;
+  clearTimeout(breath.timeout);
+  clearInterval(breath.interval);
+  $("#breath-start").disabled = false;
+  $("#breath-stop").disabled = true;
+  const circle = $("#breath-circle");
+  circle.style.transitionDuration = "1s";
+  circle.classList.remove("grow"); circle.classList.add("shrink");
+}
+$("#breath-start").addEventListener("click", () => {
+  breath.running = true; breath.step = 0;
+  $("#breath-start").disabled = true;
+  $("#breath-stop").disabled = false;
+  breathStep();
+});
+$("#breath-stop").addEventListener("click", () => {
+  stopBreathing();
+  $("#breath-label").textContent = "Ready";
+  $("#breath-count").textContent = "—";
+});
+
+/* ---------- Teleprompter + camera studio ---------- */
+const studio = {
+  stream: null, recorder: null, chunks: [], recording: false,
+  recStartedAt: 0, recInterval: null, takeUrl: null,
+  scrolling: false, scrollRaf: null, scrollY: 0, lastScrollTick: 0,
+};
+const scriptInput = $("#script-input");
+const prompterText = $("#prompter-text");
+
+function syncPrompter() {
+  prompterText.textContent = scriptInput.value.trim() || "Your script will appear here.";
+  prompterText.style.fontSize = $("#text-size").value + "px";
+  $("#text-size-val").textContent = $("#text-size").value;
+  $("#speed-val").textContent = $("#scroll-speed").value;
+}
+scriptInput.addEventListener("input", syncPrompter);
+$("#text-size").addEventListener("input", syncPrompter);
+$("#scroll-speed").addEventListener("input", syncPrompter);
+syncPrompter();
+
+function showCameraError(message) {
+  const el = $("#camera-error");
+  el.textContent = message;
+  el.classList.remove("hidden");
+}
+function hideCameraError() { $("#camera-error").classList.add("hidden"); }
+
+async function openCamera() {
+  hideCameraError();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showCameraError("This browser does not support camera access. Try Chrome on Android or Safari on iPhone, and open the page over HTTPS or as a local file in a modern browser.");
+    return;
+  }
+  try {
+    studio.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: true,
+    });
+    const preview = $("#camera-preview");
+    preview.srcObject = studio.stream;
+    await preview.play().catch(() => {});
+    $("#camera-placeholder").classList.add("hidden");
+    $("#camera-open").textContent = "Camera on";
+    $("#camera-open").disabled = true;
+    $("#record-start").disabled = false;
+    $("#prompter-toggle").disabled = false;
+    $("#prompter-top").disabled = false;
+  } catch (err) {
+    const name = err && err.name ? err.name : "";
+    if (name === "NotAllowedError" || name === "SecurityError") {
+      showCameraError("Camera permission was denied. Please allow camera and microphone access in your browser settings, then tap Open camera again. Nothing is recorded or uploaded without your permission.");
+    } else if (name === "NotFoundError" || name === "OverconstrainedError") {
+      showCameraError("No front camera was found on this device. Try another phone or computer with a camera.");
+    } else {
+      showCameraError("The camera could not be opened (" + (name || "unknown error") + "). Close other apps using the camera and try again.");
+    }
+  }
+}
+$("#camera-open").addEventListener("click", openCamera);
+
+/* Prompter scrolling: speed 1..10 maps to pixels per second. */
+function scrollLoop(now) {
+  if (!studio.scrolling) return;
+  const dt = (now - studio.lastScrollTick) / 1000;
+  studio.lastScrollTick = now;
+  const pxPerSec = 12 + Number($("#scroll-speed").value) * 11;
+  studio.scrollY += pxPerSec * dt;
+  const maxScroll = Math.max(0, prompterText.scrollHeight - $("#prompter").clientHeight + 60);
+  if (studio.scrollY >= maxScroll) {
+    studio.scrollY = maxScroll;
+    prompterText.style.transform = "translateY(" + (-studio.scrollY) + "px)";
+    stopScrolling();
+    return;
+  }
+  prompterText.style.transform = "translateY(" + (-studio.scrollY) + "px)";
+  studio.scrollRaf = requestAnimationFrame(scrollLoop);
+}
+function startScrolling() {
+  studio.scrolling = true;
+  studio.lastScrollTick = performance.now();
+  $("#prompter-toggle").textContent = "Pause scrolling";
+  studio.scrollRaf = requestAnimationFrame(scrollLoop);
+}
+function stopScrolling() {
+  studio.scrolling = false;
+  if (studio.scrollRaf) cancelAnimationFrame(studio.scrollRaf);
+  $("#prompter-toggle").textContent = "Start scrolling";
+}
+$("#prompter-toggle").addEventListener("click", () => {
+  if (studio.scrolling) stopScrolling(); else startScrolling();
+});
+$("#prompter-top").addEventListener("click", () => {
+  stopScrolling();
+  studio.scrollY = 0;
+  prompterText.style.transform = "translateY(0px)";
+});
+
+function pickMimeType() {
+  if (typeof MediaRecorder === "undefined") return "";
+  const candidates = [
+    "video/mp4;codecs=avc1,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ];
+  for (const type of candidates) {
+    if (MediaRecorder.isTypeSupported(type)) return type;
+  }
+  return "";
+}
+
+function startRecording() {
+  hideCameraError();
+  if (!studio.stream) { showCameraError("Open the camera first, then tap Record."); return; }
+  if (typeof MediaRecorder === "undefined") {
+    showCameraError("This browser cannot record video. Try Chrome on Android or a recent Safari on iPhone.");
+    return;
+  }
+  studio.chunks = [];
+  const mimeType = pickMimeType();
+  try {
+    studio.recorder = mimeType
+      ? new MediaRecorder(studio.stream, { mimeType })
+      : new MediaRecorder(studio.stream);
+  } catch (err) {
+    showCameraError("Recording could not start on this device. Try closing other camera apps and record again.");
+    return;
+  }
+  studio.recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) studio.chunks.push(e.data);
+  };
+  studio.recorder.onstop = finishTake;
+  studio.recorder.start(250);
+  studio.recording = true;
+  studio.recStartedAt = Date.now();
+  $("#rec-indicator").classList.remove("hidden");
+  $("#record-start").disabled = true;
+  $("#record-stop").disabled = false;
+  const tick = () => {
+    $("#rec-time").textContent = fmt((Date.now() - studio.recStartedAt) / 1000);
+  };
+  tick();
+  studio.recInterval = setInterval(tick, 500);
+  /* Restart the script from the top so the take and the words line up. */
+  studio.scrollY = 0;
+  prompterText.style.transform = "translateY(0px)";
+  startScrolling();
+}
+function stopRecording() {
+  if (studio.recorder && studio.recording) studio.recorder.stop();
+  studio.recording = false;
+  clearInterval(studio.recInterval);
+  $("#rec-indicator").classList.add("hidden");
+  $("#record-start").disabled = false;
+  $("#record-stop").disabled = true;
+  stopScrolling();
+}
+function finishTake() {
+  const type = (studio.recorder && studio.recorder.mimeType) || "video/webm";
+  const blob = new Blob(studio.chunks, { type });
+  if (!blob.size) {
+    showCameraError("The recording came out empty. Please record the take again.");
+    return;
+  }
+  if (studio.takeUrl) URL.revokeObjectURL(studio.takeUrl);
+  studio.takeUrl = URL.createObjectURL(blob);
+  const ext = type.indexOf("mp4") !== -1 ? "mp4" : "webm";
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  const filename = "actorverse-take-" + stamp + "." + ext;
+
+  const preview = $("#take-preview");
+  preview.src = studio.takeUrl;
+  const download = $("#take-download");
+  download.href = studio.takeUrl;
+  download.setAttribute("download", filename);
+  $("#take-meta").textContent =
+    "Video file: " + filename + " · " + (blob.size / (1024 * 1024)).toFixed(2) + " MB · format " + ext.toUpperCase();
+  $("#take-panel").classList.remove("hidden");
+  $("#take-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("#record-start").addEventListener("click", startRecording);
+$("#record-stop").addEventListener("click", stopRecording);
+$("#take-discard").addEventListener("click", () => {
+  if (studio.takeUrl) URL.revokeObjectURL(studio.takeUrl);
+  studio.takeUrl = null;
+  studio.chunks = [];
+  $("#take-preview").removeAttribute("src");
+  $("#take-panel").classList.add("hidden");
+});
+
+/* ---------- Daily practice checklist (localStorage) ---------- */
+const DEFAULT_TASKS = [
+  "Posture + mobility warm-up (10 min)",
+  "Box breathing — 4 rounds",
+  "Voice: humming + diction (10 min)",
+  "Silent emotion practice on camera",
+  "Read aloud 15 minutes (clean Urdu / dialogue)",
+  "Record one 60-second self-tape in the Studio",
+  "Watch the take back and note one fix",
+];
+function todayKey() {
+  const d = new Date();
+  return "actorverse-checklist-" + d.getFullYear() + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function loadTasks() {
+  try {
+    const raw = localStorage.getItem(todayKey());
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    }
+  } catch (e) { /* storage unavailable: fall through to defaults */ }
+  return DEFAULT_TASKS.map((text) => ({ text, done: false }));
+}
+let tasks = loadTasks();
+function saveTasks() {
+  try { localStorage.setItem(todayKey(), JSON.stringify(tasks)); } catch (e) { /* ignore */ }
+}
+function renderTasks() {
+  const list = $("#checklist");
+  list.innerHTML = "";
+  tasks.forEach((task, i) => {
+    const li = document.createElement("li");
+    if (task.done) li.className = "done";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = task.done;
+    box.id = "task-" + i;
+    box.addEventListener("change", () => { tasks[i].done = box.checked; saveTasks(); renderTasks(); });
+    const label = document.createElement("label");
+    label.htmlFor = box.id;
+    label.textContent = task.text;
+    const del = document.createElement("button");
+    del.className = "del";
+    del.type = "button";
+    del.textContent = "✕";
+    del.setAttribute("aria-label", "Remove task: " + task.text);
+    del.addEventListener("click", () => { tasks.splice(i, 1); saveTasks(); renderTasks(); });
+    li.append(box, label, del);
+    list.appendChild(li);
+  });
+  const done = tasks.filter((t) => t.done).length;
+  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  $("#today-progress").style.width = pct + "%";
+  $("#today-summary").textContent = tasks.length
+    ? done + " of " + tasks.length + " done (" + pct + "%)" + (pct === 100 ? " — full day. Excellent." : "")
+    : "No tasks yet. Add your first practice task below.";
+  $("#stat-done").textContent = String(done);
+}
+$("#today-date").textContent = new Date().toLocaleDateString(undefined, {
+  weekday: "long", day: "numeric", month: "long", year: "numeric",
+});
+$("#add-task-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = $("#add-task-input");
+  const text = input.value.trim();
+  if (!text) return;
+  tasks.push({ text, done: false });
+  input.value = "";
+  saveTasks(); renderTasks();
+});
+$("#reset-day").addEventListener("click", () => {
+  tasks = DEFAULT_TASKS.map((text) => ({ text, done: false }));
+  saveTasks(); renderTasks();
+});
+renderTasks();
