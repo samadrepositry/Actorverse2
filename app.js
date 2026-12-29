@@ -321,6 +321,7 @@ const studio = {
   orientation: "vertical", mirror: true, grid: false,
   countingDown: false, countdownTimers: [],
   openingCamera: false, cameraRequest: 0,
+  recordCanvas: null, recordCtx: null, recordStream: null, drawRaf: null,
 };
 const scriptInput = $("#script-input");
 const prompterText = $("#prompter-text");
@@ -556,6 +557,68 @@ function pickMimeType() {
   return "";
 }
 
+/* Recording goes through a canvas, NOT the raw camera stream.
+   On some Android phones MediaRecorder fed directly with the camera
+   stream (especially a portrait stream in Horizontal mode, or an
+   unusual size/codec combo) writes black frames even though the
+   live preview looks fine — the take comes out black and tiny.
+   Drawing the preview video into a fixed-size canvas and recording
+   canvas.captureStream() gives the encoder plain frames at a known
+   size (720x1280 vertical / 1280x720 horizontal), which records
+   reliably. Framing matches the preview: cover-fit, anchored
+   slightly above centre, mirrored when the Mirror toggle is on. */
+function drawRecordFrame() {
+  const canvas = studio.recordCanvas, ctx = studio.recordCtx;
+  const video = $("#camera-preview");
+  if (!canvas || !ctx) return;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+    const scale = Math.max(canvas.width / video.videoWidth,
+                           canvas.height / video.videoHeight);
+    const dw = video.videoWidth * scale, dh = video.videoHeight * scale;
+    const dx = (canvas.width - dw) / 2;
+    const dy = (canvas.height - dh) * 0.3;
+    ctx.save();
+    if (studio.mirror) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(video, dx, dy, dw, dh);
+    ctx.restore();
+  }
+}
+function recordDrawLoop() {
+  if (!studio.recording) return;
+  drawRecordFrame();
+  studio.drawRaf = requestAnimationFrame(recordDrawLoop);
+}
+function stopRecordPipeline() {
+  if (studio.drawRaf) cancelAnimationFrame(studio.drawRaf);
+  studio.drawRaf = null;
+  if (studio.recordStream) {
+    /* Stop only the canvas video track. The audio track belongs to
+       the camera stream and must keep running for the next take. */
+    studio.recordStream.getVideoTracks().forEach((t) => t.stop());
+    studio.recordStream = null;
+  }
+  studio.recordCanvas = null;
+  studio.recordCtx = null;
+}
+function buildRecordStream() {
+  const vertical = studio.orientation === "vertical";
+  const canvas = document.createElement("canvas");
+  canvas.width = vertical ? 720 : 1280;
+  canvas.height = vertical ? 1280 : 720;
+  if (typeof canvas.captureStream !== "function") return null;
+  studio.recordCanvas = canvas;
+  studio.recordCtx = canvas.getContext("2d");
+  /* Paint one real frame before the recorder starts so the take
+     never begins with black frames. */
+  drawRecordFrame();
+  const stream = canvas.captureStream(30);
+  studio.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+  studio.recordStream = stream;
+  return stream;
+}
+
 function beginRecording() {
   hideCameraError();
   if (!isStreamLive()) { setCameraUiLive(false); showCameraError("Camera is not live yet. Tap Open camera, wait until you see your face, then tap Record."); return; }
@@ -564,18 +627,20 @@ function beginRecording() {
     return;
   }
   studio.chunks = [];
+  const recordStream = buildRecordStream() || studio.stream;
   const mimeType = pickMimeType();
   const recorderOptions = { videoBitsPerSecond: 8000000, audioBitsPerSecond: 128000 };
   if (mimeType) recorderOptions.mimeType = mimeType;
   try {
     try {
-      studio.recorder = new MediaRecorder(studio.stream, recorderOptions);
+      studio.recorder = new MediaRecorder(recordStream, recorderOptions);
     } catch (e) {
       studio.recorder = mimeType
-        ? new MediaRecorder(studio.stream, { mimeType })
-        : new MediaRecorder(studio.stream);
+        ? new MediaRecorder(recordStream, { mimeType })
+        : new MediaRecorder(recordStream);
     }
   } catch (err) {
+    stopRecordPipeline();
     showCameraError("Recording could not start on this device. Try closing other camera apps and record again.");
     return;
   }
@@ -583,8 +648,10 @@ function beginRecording() {
     if (e.data && e.data.size > 0) studio.chunks.push(e.data);
   };
   studio.recorder.onstop = finishTake;
-  studio.recorder.start(250);
   studio.recording = true;
+  studio.recorder.start(250);
+  /* Keep painting camera frames into the canvas for the encoder. */
+  studio.drawRaf = requestAnimationFrame(recordDrawLoop);
   studio.recStartedAt = Date.now();
   $("#rec-indicator").classList.remove("hidden");
   $("#record-start").disabled = true;
@@ -610,6 +677,7 @@ function stopRecording() {
   stopScrolling();
 }
 function finishTake() {
+  stopRecordPipeline();
   const type = (studio.recorder && studio.recorder.mimeType) || "video/webm";
   const blob = new Blob(studio.chunks, { type });
   if (!blob.size) {
@@ -623,7 +691,10 @@ function finishTake() {
   const filename = "actorverse-take-" + stamp + "." + ext;
 
   const preview = $("#take-preview");
+  preview.setAttribute("playsinline", "");
+  preview.preload = "auto";
   preview.src = studio.takeUrl;
+  preview.load();
   const download = $("#take-download");
   download.href = studio.takeUrl;
   download.setAttribute("download", filename);
