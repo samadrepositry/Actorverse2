@@ -161,10 +161,10 @@ input[type="range"]{width:100%; accent-color:var(--gold); height:32px}
   font-size:7rem; font-weight:800; color:#fff; text-shadow:0 4px 30px rgba(0,0,0,.9)}
 .btn-stop-big{padding:1.05rem 2.2rem; font-size:1.12rem}
 .btn-stop-big:not(:disabled){background:var(--red); color:#fff; border-color:var(--red)}
-.prompter{position:absolute; inset:0;
+.prompter{position:absolute; left:0; right:0; top:42%; bottom:0;
   overflow:hidden; z-index:3; pointer-events:none;
   background:transparent;
-  padding:36% .85rem .5rem}
+  padding:.5rem .85rem}
 #prompter-text{color:#fff; font-weight:800; line-height:1.35; text-align:center;
   text-shadow:0 2px 8px rgba(0,0,0,1),0 0 3px rgba(0,0,0,1); white-space:pre-wrap; will-change:transform}
 .camera-placeholder{position:absolute; inset:0; z-index:2; display:flex; flex-direction:column;
