@@ -161,16 +161,16 @@ input[type="range"]{width:100%; accent-color:var(--gold); height:32px}
   font-size:7rem; font-weight:800; color:#fff; text-shadow:0 4px 30px rgba(0,0,0,.9)}
 .btn-stop-big{padding:1.05rem 2.2rem; font-size:1.12rem}
 .btn-stop-big:not(:disabled){background:var(--red); color:#fff; border-color:var(--red)}
-.prompter{position:absolute; left:0; right:0; top:0; height:var(--prompter-band);
+.prompter{position:absolute; left:0; right:0; top:34%; height:var(--prompter-band);
   overflow:hidden; z-index:3; pointer-events:none;
-  background:rgba(0,0,0,.68); border-bottom:1px solid rgba(245,197,24,.35);
-  padding:.5rem .85rem; -webkit-mask-image:linear-gradient(#000 78%,transparent); mask-image:linear-gradient(#000 78%,transparent)}
-#prompter-text{color:#fff; font-weight:700; line-height:1.35; text-align:center;
-  text-shadow:0 1px 6px rgba(0,0,0,.9); white-space:pre-wrap; will-change:transform}
+  background:rgba(0,0,0,.42);
+  padding:.5rem .85rem; -webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent); mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+#prompter-text{color:#fff; font-weight:800; line-height:1.35; text-align:center;
+  text-shadow:0 2px 8px rgba(0,0,0,1),0 0 3px rgba(0,0,0,1); white-space:pre-wrap; will-change:transform}
 .camera-placeholder{position:absolute; inset:0; z-index:2; display:flex; flex-direction:column;
   align-items:center; justify-content:center; text-align:center; padding:2rem; color:var(--muted);
   background:radial-gradient(500px 320px at 50% 30%, #22304e, #05070c)}
-.rec-indicator{position:absolute; z-index:6; top:calc(var(--prompter-band) + .45rem); right:.6rem;
+.rec-indicator{position:absolute; z-index:6; top:.45rem; right:.6rem;
   background:rgba(0,0,0,.72); color:#fff; font-weight:800; font-size:.85rem;
   padding:.3rem .7rem; border-radius:999px; display:flex; gap:.45rem; align-items:center;
   pointer-events:none}
